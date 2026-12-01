@@ -247,7 +247,7 @@ const BBPANELDEF panelDefs[] = {
       10, 0, 2, 42, 1, 0, 46 /* LoRa CS */, u8M5Matrix, sizeof(u8M5Matrix), 16, -1600}, // BB_PANEL_LILYGO_T5PRO 
     {1440, 720, 40000000, BB_PANEL_FLAG_MIRROR_X, {27,28,29,30,31,32,33,34}, 8, BB_NOT_USED, 36, 13, 25, 0, 26,
       24, 0, 7, 8, 0, 0, 11 /* LED1_EN */, u8M5Matrix, sizeof(u8M5Matrix), 16, -1600}, // BB_PANEL_LILYGO_T5P4 
-    {1872, 1404, 26666666, BB_PANEL_FLAG_MIRROR_X | BB_PANEL_FLAG_MISSING_CLOCK, {8,18,17,16,15,7,6,5,47,21,14,13,12,11,10,9}, 16, 11, 48, 45, 41, 8, 42,
+    {1872, 1404, 26666666, BB_PANEL_FLAG_MIRROR_X, {8,18,17,16,15,7,6,5,47,21,14,13,12,11,10,9}, 16, 11, 48, 45, 41, 8, 42,
       4, 14, 39, 40, BB_NOT_USED, 0, 46, u8GrayMatrix, sizeof(u8GrayMatrix), 44, -1100}, // BB_PANEL_TRMNL_X
 {0, 0, 26666666, BB_PANEL_FLAG_NONE, {2,3,4,5,6,7,8,9}, 8, 26, 45, 51, 46, 47, 48,
       50, 27, 28, 29, 37, 0, 35, u8GrayMatrix, sizeof(u8GrayMatrix), 32, -1600}, // BB_PANEL_EPDINKY_P4
@@ -832,7 +832,7 @@ FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
 uint8_t u8Value = 0; // I/O bits for the PCA9535
 int vcom;
-int iTimeout;
+int iTimeout, iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     if (bOn) {
@@ -844,11 +844,11 @@ int iTimeout;
         bbepPCA9535DigitalWrite(12, 1); // VCOM CTRL on
         vTaskDelay(3); // allow time to power up
         iTimeout = 0;
-        while (iTimeout < 500 && !(bbepPCA9535DigitalRead(14))) { // CFG_PIN_PWRGOOD
+        while (iTimeout < iTimeLimit && !(bbepPCA9535DigitalRead(14))) { // CFG_PIN_PWRGOOD
             delay(1);
             iTimeout++;
         }
-        if (iTimeout >= 500) {
+        if (iTimeout >= iTimeLimit) {
             pState->pwr_on = 1; // force everything off
             EPDiyV7EinkPower(pBBEP, 0); // by going through the full powerdown
             return BBEP_ERROR_TIMED_OUT;
@@ -878,12 +878,12 @@ int iTimeout;
 
         iTimeout = 0;
         u8Value = 0;
-        while (iTimeout < 400 && ((u8Value & 0xfa) != 0xfa)) {
+        while (iTimeout < iTimeLimit && ((u8Value & 0xfa) != 0xfa)) {
             bbepI2CReadRegister(0x68, TPS_REG_PG, &u8Value, 1); // read power good
             iTimeout++;
             vTaskDelay(1);
         }
-        if (iTimeout >= 400) {
+        if (iTimeout >= iTimeLimit) {
             // Serial.println("The power_good signal never arrived!");
             pState->pwr_on = 1; // force everything off
             EPDiyV7EinkPower(pBBEP, 0); // by going through the full powerdown
@@ -909,6 +909,7 @@ FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
 uint8_t u8Value = 0; // I/O bits for the PCA9535
 int vcom;
+int iTimeLimit = pState->iPowerTimeout;
 
 //    Serial.printf("SensoriaEinkPower: %d\n", bOn);
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
@@ -942,15 +943,15 @@ int vcom;
 
         int iTimeout = 0;
         u8Value = 0;
-        while (iTimeout < 400 && ((u8Value & 0xfa) != 0xfa)) {
+        while (iTimeout < iTimeLimit && ((u8Value & 0xfa) != 0xfa)) {
             bbepI2CReadRegister(0x68, TPS_REG_PG, &u8Value, 1); // read power good
             iTimeout++;
             vTaskDelay(1);
         }
-//        if (iTimeout >= 400) {
+        if (iTimeout >= iTimeLimit) {
 //             Serial.println("The power_good signal never arrived!");
-//            return BBEP_IO_ERROR;
-//        }
+            return BBEP_ERROR_TIMED_OUT;
+        }
         pState->pwr_on = 1;
     } else { // power off
         bbepPCA9535DigitalWrite(0, 0); // OE off
@@ -970,6 +971,7 @@ FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
 uint8_t u8Value = 0; // I/O bits for the PCA9535
 int vcom;
+int iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     if (bOn) {
@@ -994,14 +996,14 @@ int vcom;
 
         int iTimeout = 0;
         u8Value = 0;
-        while (iTimeout < 400 && ((u8Value & 0xfa) != 0xfa)) {
+        while (iTimeout < iTimeLimit && ((u8Value & 0xfa) != 0xfa)) {
             bbepI2CReadRegister(0x68, TPS_REG_PG, &u8Value, 1); // read power good
             iTimeout++;
             vTaskDelay(1);
         }
-        if (iTimeout >= 400) {
+        if (iTimeout >= iTimeLimit) {
            // Serial.println("The power_good signal never arrived!");
-            return BBEP_IO_ERROR;
+            return BBEP_ERROR_TIMED_OUT;
         }
         pState->pwr_on = 1;
     } else { // power off
@@ -1021,6 +1023,7 @@ FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
 uint8_t u8Value = 0; // I/O bits for the PCA9535
 int vcom;
+int iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     if (bOn) {
@@ -1051,13 +1054,19 @@ int vcom;
 
         int iTimeout = 0;
         u8Value = 0;
-        while (iTimeout < 400 && ((u8Value & 0xfa) != 0xfa)) {
+        while (iTimeout < iTimeLimit && ((u8Value & 0xfa) != 0xfa)) {
             bbepI2CReadRegister(0x68, TPS_REG_PG, &u8Value, 1); // read power good
             iTimeout++;
             vTaskDelay(1);
         }
-        if (iTimeout >= 400) {
+        if (iTimeout >= iTimeLimit) {
             // Serial.println("The power_good signal never arrived!");
+           // turn everything off
+            gpio_set_level((gpio_num_t)pState->panelDef.ioOE, 0); // OE off
+            gpio_set_level((gpio_num_t)52, 0); // EP_MODE/GMOD off
+            gpio_set_level((gpio_num_t)49, 0); // VCOM CTRL off
+            gpio_set_level((gpio_num_t)26, 0); // PWRUP off
+            gpio_set_level((gpio_num_t)37, 0); // WAKEUP off
             return BBEP_IO_ERROR;
         }
         pState->pwr_on = 1;
@@ -1076,6 +1085,7 @@ int Inkplate6PlusEinkPower(void *pBBEP, int bOn)
 {
 FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
+int iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     if (bOn) {
@@ -1100,11 +1110,11 @@ uint8_t ucTemp[4];
         unsigned long timer = millis();
         do {
             delay(1);
-        } while (!bbepReadPowerGood() && (millis() - timer) < 250);
-        if ((millis() - timer) >= 250) {
+        } while (!bbepReadPowerGood() && (millis() - timer) < iTimeLimit);
+        if ((millis() - timer) >= iTimeLimit) {
             bbepMCPDigitalWrite(pState->panelDef.ioShiftMask, 0); // VCOM off;
             bbepMCPDigitalWrite(pState->panelDef.ioPWR, 0); // PWR off;
-            return BBEP_IO_ERROR;
+            return BBEP_ERROR_TIMED_OUT;
         }
         bbepMCPDigitalWrite(pState->panelDef.ioOE, 1); // OE on;
         pState->pwr_on = 1;
@@ -1125,6 +1135,7 @@ int Inkplate5V2EinkPower(void *pBBEP, int bOn)
 {
 FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
+int iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     if (bOn) {
@@ -1149,11 +1160,11 @@ uint8_t ucTemp[4];
         unsigned long timer = millis();
         do {
             delay(1);
-        } while (!bbepReadPowerGood() && (millis() - timer) < 250);
-        if ((millis() - timer) >= 250) {
+        } while (!bbepReadPowerGood() && (millis() - timer) < iTimeLimit);
+        if ((millis() - timer) >= iTimeLimit) {
             bbepPCALDigitalWrite(pState->panelDef.ioShiftMask, 0); // VCOM off;
             bbepPCALDigitalWrite(pState->panelDef.ioPWR, 0); // PWR off;
-            return BBEP_IO_ERROR;
+            return BBEP_ERROR_TIMED_OUT;
         }
         bbepPCALDigitalWrite(pState->panelDef.ioOE, 1); // OE on;
         pState->pwr_on = 1;
@@ -1551,6 +1562,7 @@ int Inkplate10EinkPower(void *pBBEP, int bOn)
 {
 FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
+int iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     
@@ -1584,12 +1596,12 @@ uint8_t ucTemp[4];
         unsigned long timer = millis();
         do {
             delay(1);
-        } while (!bbepReadPowerGood() && (millis() - timer) < 250);
+        } while (!bbepReadPowerGood() && (millis() - timer) < iTimeLimit);
         
-        if ((millis() - timer) >= 250) {
+        if ((millis() - timer) >= iTimeLimit) {
             bbepPCALDigitalWrite(pState->panelDef.ioShiftMask, 0); // VCOM off
             bbepPCALDigitalWrite(pState->panelDef.ioPWR, 0); // PWR off
-            return BBEP_IO_ERROR;
+            return BBEP_ERROR_TIMED_OUT;
         }
         
         bbepPCALDigitalWrite(pState->panelDef.ioOE, 1); // OE on
@@ -1806,7 +1818,7 @@ int bbepIOInit(FASTEPDSTATE *pState)
 #else // ESP32-S3
     // Initialize the ESP32 LCD API to drive parallel data at high speed
     // The code forces the use of a D/C pin, so we must assign it to an unused GPIO on each device
-    bool bClockFix = ((pState->panelDef.flags & BB_PANEL_FLAG_MISSING_CLOCK) && !(pState->panelDef.flags & BB_PANEL_FLAG_SLOW_SPH));
+    bool bClockFix = (bool)pState->clock_fix;
     s3_bus_config.dc_gpio_num = (bClockFix) ? (gpio_num_t)pState->panelDef.ioSPH : (gpio_num_t)pState->panelDef.ioDCDummy;
     s3_bus_config.wr_gpio_num = (gpio_num_t)pState->panelDef.ioCL;
     s3_bus_config.bus_width = pState->panelDef.bus_width;

@@ -44,7 +44,6 @@
 #define BB_PANEL_FLAG_DARK     0x08
 // Indicates a panel definition is for the IT8951
 #define BB_PANEL_FLAG_IT8951   0x10
-#define BB_PANEL_FLAG_MISSING_CLOCK 0x20
 
 #define BB_NOT_USED 0xff
 // Pass as initPanel()'s u32Speed to bit-bang the parallel bus instead of using
@@ -242,11 +241,13 @@ typedef struct tag_fastepdstate
     uint32_t spi_frequency, img_buf_addr, vcom_write_selector;
     uint8_t wrap, last_error, pwr_on, prev_mode, mode;
     uint8_t shift_data, anti_alias, italic, bit_bang;
+    uint8_t clock_fix;
     volatile int bVideo;
     uint8_t u8LED1, u8LED2;
     int iCursorX, iCursorY;
     int width, height, native_width, native_height;
     int rotation;
+    int iPowerTimeout;
     int iPartialPasses, iFullPasses;
     int iScreenOffset, iOrientation;
     int iFG, iBG; //current color
@@ -340,7 +341,7 @@ class FASTEPD
 #endif
 {
   public:
-    FASTEPD() {memset(&_state, 0, sizeof(_state)); _state.iFont = FONT_8x8; _state.iFG = BBEP_BLACK;}
+    FASTEPD() {memset(&_state, 0, sizeof(_state)); _state.iFont = FONT_8x8; _state.iFG = BBEP_BLACK; _state.iPowerTimeout = 500;}
     int initPanel(int iPanelType, uint32_t u32Speed = 0);
     int initIT8951(uint8_t u8MOSI, uint8_t u8MISO, uint8_t u8CLK, uint8_t u8CS, uint8_t u8Busy, uint8_t u8RST, uint8_t u8EN, uint8_t u8ITE_EN);
     void initLights(uint8_t led1, uint8_t led2 = 0xff);
@@ -349,11 +350,13 @@ class FASTEPD
     int initSprite(int iWidth, int iHeight);
     int drawSprite(FASTEPD *pSprite, int x, int y, int iTransparent = -1);
     void freeSprite(void);
+    void enableClockFix(bool bEnable) {_state.clock_fix = (uint8_t)bEnable; }
 #ifdef __LINUX__
     void startVideo(void);
     void stopVideo(void);
     void videoUpdate(void);
 #endif
+    void setPowerTimeout(int iTimeout) {_state.iPowerTimeout = iTimeout;}
     int setPanelSize(int iPanel);
     int setCustomMatrix(const uint8_t *pMatrix, size_t matrix_size);
     int setPanelSize(int width, int height, int flags = BB_PANEL_FLAG_NONE, int iVCOM = -1600);
