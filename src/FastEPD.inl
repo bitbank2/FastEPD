@@ -832,7 +832,7 @@ FASTEPDSTATE *pState = (FASTEPDSTATE *)pBBEP;
 uint8_t ucTemp[4];
 uint8_t u8Value = 0; // I/O bits for the PCA9535
 int vcom;
-int iTimeout, iTimeLimit = pState->iPowerTimeout;
+long iTimeout, iTimeLimit = pState->iPowerTimeout;
 
     if (bOn == pState->pwr_on) return BBEP_SUCCESS;
     if (bOn) {
@@ -843,12 +843,11 @@ int iTimeout, iTimeLimit = pState->iPowerTimeout;
         bbepPCA9535DigitalWrite(11, 1); // PWRUP on
         bbepPCA9535DigitalWrite(12, 1); // VCOM CTRL on
         vTaskDelay(3); // allow time to power up
-        iTimeout = 0;
-        while (iTimeout < iTimeLimit && !(bbepPCA9535DigitalRead(14))) { // CFG_PIN_PWRGOOD
+        iTimeout = millis() + iTimeLimit;
+        while (millis() < iTimeout && !(bbepPCA9535DigitalRead(14))) { // CFG_PIN_PWRGOOD
             delay(1);
-            iTimeout++;
         }
-        if (iTimeout >= iTimeLimit) {
+        if (millis() >= iTimeout) {
             pState->pwr_on = 1; // force everything off
             EPDiyV7EinkPower(pBBEP, 0); // by going through the full powerdown
             return BBEP_ERROR_TIMED_OUT;
@@ -876,14 +875,13 @@ int iTimeout, iTimeLimit = pState->iPowerTimeout;
         ucTemp[2] = (uint8_t)(vcom >> 8);
         bbepI2CWrite(0x68, ucTemp, 3);
 
-        iTimeout = 0;
+        iTimeout = millis() + iTimeLimit;
         u8Value = 0;
-        while (iTimeout < iTimeLimit && ((u8Value & 0xfa) != 0xfa)) {
+        while (millis() < iTimeout && ((u8Value & 0xfa) != 0xfa)) {
             bbepI2CReadRegister(0x68, TPS_REG_PG, &u8Value, 1); // read power good
-            iTimeout++;
             vTaskDelay(1);
         }
-        if (iTimeout >= iTimeLimit) {
+        if (millis() >= iTimeout) {
             // Serial.println("The power_good signal never arrived!");
             pState->pwr_on = 1; // force everything off
             EPDiyV7EinkPower(pBBEP, 0); // by going through the full powerdown
