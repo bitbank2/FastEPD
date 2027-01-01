@@ -288,7 +288,7 @@ int bbepI2CInit(uint8_t sda, uint8_t scl, int bb)
         Wire.setTimeout(100);
 #else
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-    i2c_master_bus_config_t conf;
+    i2c_master_bus_config_t conf = {};
     if (my_bus_handle) return BBEP_SUCCESS; // already initialized
 
 // Try to get existing bus (initialized elsewhere)
@@ -339,7 +339,7 @@ int bbepI2CWrite(unsigned char iAddr, unsigned char *pData, int iLen)
     return rc;
 #else
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-    i2c_device_config_t dev_config;
+    i2c_device_config_t dev_config = {};
 
     if (!my_dev_handle || u8Address != iAddr) {
         if (my_dev_handle) {
@@ -385,7 +385,7 @@ int i = 0;
 #else
     esp_err_t ret;
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-    i2c_device_config_t dev_config;
+    i2c_device_config_t dev_config = {};
     if (!my_dev_handle || u8Address != iAddr) {
         if (my_dev_handle) {
             ESP_ERROR_CHECK(i2c_master_bus_rm_device(my_dev_handle));
